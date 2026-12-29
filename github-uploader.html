@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';connect-src https://api.github.com;style-src 'unsafe-inline';script-src 'unsafe-inline';form-action 'none';base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>GitHubかんたん公開</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f3f3ef);--pl:light-dark(#e6e6e1,#2e2e2b);--mut:light-dark(#55554f,#bdbdb4);--ye:#ffe600;--bad:light-dark(#b3150c,#ff9a8f)}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif}
+main{max-width:620px;margin:auto;padding:20px 16px 60px}h1{font-size:30px;line-height:1.15;margin:0 0 6px}h2{font-size:20px;margin:0 0 8px}p{margin:0 0 10px}
+section{border-top:3px solid var(--ink);padding:16px 0 22px;margin-top:18px}
+label{display:block;font-weight:700;margin:12px 0 4px}label.r{display:flex;gap:10px;align-items:center;font-weight:400;min-height:44px;margin:0}
+input[type=text],input[type=password],select{width:100%;min-height:48px;font-size:16px;padding:8px 12px;border:2px solid var(--ink);border-radius:4px;background:var(--bg);color:var(--ink)}
+input[type=radio]{width:20px;height:20px}input[type=file]{width:100%;padding:16px 12px;background:var(--pl);border-radius:4px;font-size:16px}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 18px;border:0;border-radius:4px;background:var(--pl);color:var(--ink);font:700 16px/1.3 inherit;font-family:inherit;text-decoration:none;cursor:pointer}
+.go{background:var(--ye);color:#111;width:100%;font-size:18px;min-height:56px}button:disabled{opacity:.45}:focus-visible{outline:3px solid #2b7de9;outline-offset:2px}
+ul{list-style:none;padding:0;margin:10px 0}li{display:flex;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--pl);overflow-wrap:anywhere}li button{flex:none;min-height:44px;background:none}
+.s{font-size:14px;color:var(--mut)}.bad{color:var(--bad);font-weight:700}[hidden]{display:none!important}ol{padding-left:1.4em}summary{min-height:44px;font-weight:700;cursor:pointer;padding-top:8px}
+#done{background:var(--ye);color:#111;border:0;padding:18px 16px;border-radius:4px}#done a{color:#111;font-weight:700;overflow-wrap:anywhere}#done button{background:#111;color:#fff}#done .s{color:#33332c}#done li{border-color:#b9a800;padding:8px 0}
+dialog{border:0;border-radius:6px;max-width:min(92vw,460px);padding:20px;background:var(--bg);color:var(--ink)}dialog div{display:flex;gap:10px;flex-wrap:wrap}dialog::backdrop{background:#000a}
+</style></head><body><main>
+<h1>GitHubかんたん公開</h1><p>ファイルを選ぶだけで、ブラウザから開けるリンクを作ります。</p>
+<p id="env" class="bad">この画面ではツールが動いていません。プレビューではなく、ChromeなどのブラウザでGitHub上のページを開いてください。</p>
+
+<section><h2>GitHubにつなぐ</h2>
+<form id="login"><input type="text" name="username" value="github" autocomplete="username" hidden>
+<label for="tok">アクセストークン</label><input type="password" id="tok" autocomplete="current-password" placeholder="github_pat_…" autocapitalize="off" spellcheck="false">
+<p class="s">トークンはGitHubへの通信にだけ使い、このツールには保存しません。ページを閉じると消えます。</p>
+<button id="conn" type="button">つなぐ</button></form><p id="who" role="status"></p>
+<details id="how"><summary>トークンの作り方（最初の1回）</summary><ol>
+<li style="display:list-item;border:0">下のボタンでGitHubを開き、ログインします。必要な権限は入力済みです。</li>
+<li style="display:list-item;border:0">「Repository access」で「All repositories」を選びます。</li>
+<li style="display:list-item;border:0">権限が Contents、Pages、Administration の3つとも「Read and write」か確かめます。</li>
+<li style="display:list-item;border:0">一番下の「Generate token」を押し、出てきた文字列をコピーして上の欄に貼ります。</li></ol>
+<p><a class="btn" target="_blank" rel="noopener" href="https://github.com/settings/personal-access-tokens/new?name=kantan-koukai&description=GitHub+Pages+uploader&expires_in=90&contents=write&pages=write&administration=write">GitHubで作る</a></p>
+<p class="s">トークンはパスワードと同じです。人に見せたり、チャットに貼ったりしないでください。有効期限は90日にしてあります。</p></details></section>
+
+<section id="s2" hidden><h2>置き場所を決める</h2>
+<label class="r"><input type="radio" name="w" id="wn" checked>新しく作る</label><label class="r"><input type="radio" name="w" id="wo">今ある所に追加・上書きする</label>
+<div id="new"><label for="name">名前（半角の英数字とハイフン）</label><input type="text" id="name" placeholder="例 bimoji" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="80"></div>
+<div id="old" hidden><label for="repo">置き場所</label><select id="repo"></select></div><p class="s" id="prev"></p></section>
+
+<section id="s3" hidden><h2>ファイルを選ぶ</h2><input type="file" id="files" multiple aria-label="ファイルを選ぶ"><ul id="list"></ul><p id="warn" class="bad"></p></section>
+
+<section id="s4" hidden><p>公開すると、リンクを知らない人も含めて<b>誰でも中身を見られます</b>。名前、住所、パスワードなどが入ったファイルは入れないでください。</p>
+<button class="go" id="go" disabled>公開してリンクを作る</button><p id="st" role="status" style="margin-top:12px"></p>
+<div id="done" hidden><h2>リンクができました</h2><ul id="links"></ul><p class="s" id="note"></p></div></section>
+<dialog id="dlg"><h2>上書きしますか？</h2><p id="dt"></p><div><button id="dn">やめる</button><button id="dy" style="background:var(--ye);color:#111">上書きする</button></div></dialog>
+</main><script>
+{
+const $=i=>document.getElementById(i),API='https://api.github.com',wait=ms=>new Promise(r=>setTimeout(r,ms));
+let token='',user='',files=new Map(),busy=false;
+const el=(t,x,p={})=>Object.assign(document.createElement(t),{textContent:x},p);
+async function api(path,method='GET',body,ok404){
+  let r;try{r=await fetch(API+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined})}
+  catch(e){throw Error('GitHubに接続できません。通信状態を確かめてください。アプリ内のプレビューで開いている場合は、Chromeなどのブラウザで開き直してください。')}
+  if(r.status===404&&ok404)return null;
+  const j=r.status===204?{}:await r.json().catch(()=>({}));if(r.ok)return j;
+  const m=[j.message,...(j.errors||[]).map(e=>e.message||e.code||'')].join(' ');
+  const t=r.status===401?'トークンが正しくないか、期限が切れています。':/already exists/i.test(m)&&path==='/user/repos'?'同じ名前の置き場所がもうあります。別の名前にするか、「今ある所に追加」を選んでください。':
+    r.status===403||r.status===404?(/rate limit/i.test(m)?'短時間に使いすぎました。しばらく待ってください。':'トークンの権限が足りません。「トークンの作り方」の権限3つと「All repositories」を確かめてください。'):'GitHubでエラーになりました。';
+  throw Object.assign(Error(`${t}（${r.status} ${m}）`),{status:r.status})}
+const say=(id,t,bad)=>{$(id).textContent=t;$(id).className=bad?'bad':''};
+const connect=async()=>{if($('conn').disabled)return;token=$('tok').value.trim();if(!token)return say('who','トークンを入れてください。',1);
+  $('conn').disabled=true;say('who','確認しています…');
+  try{user=(await api('/user')).login;let all=[];for(let p=1;p<=5;p++){const q=await api(`/user/repos?affiliation=owner&visibility=public&sort=updated&per_page=100&page=${p}`);all.push(...q);if(q.length<100)break}
+    $('repo').replaceChildren(...all.filter(r=>!r.archived).map(r=>el('option',r.name,{value:r.name})));
+    $('wo').disabled=!$('repo').length;say('who',`${user} さんとしてつながりました。`);$('how').open=false;$('s2').hidden=$('s3').hidden=$('s4').hidden=false;check()}
+  catch(x){say('who',x.message,1)}$('conn').disabled=false};
+$('conn').onclick=connect;$('login').onsubmit=e=>{e.preventDefault();connect()};
+if(window.top===window&&/^(https?|file|content):/.test(location.protocol))$('env').hidden=true;
+const repo=()=>$('wn').checked?$('name').value.trim():$('repo').value;
+function check(){$('new').hidden=!$('wn').checked;$('old').hidden=$('wn').checked;const n=repo(),ok=/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(n);
+  $('prev').textContent=n&&!ok?'名前には半角の英数字とハイフンだけを使ってください。':ok?`リンクは https://${user.toLowerCase()}.github.io/${n}/ から始まります。`:'';
+  $('go').disabled=busy||!ok||!files.size||!!$('warn').textContent}
+['wn','wo','name','repo'].forEach(i=>$(i).addEventListener('input',check));
+const SECRET=/github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|sk-[A-Za-z0-9_-]{30,}|AIza[\w-]{35}|-----BEGIN [A-Z ]*PRIVATE KEY/;
+async function list(){
+  $('list').replaceChildren(...[...files].map(([n,f])=>{const li=el('li',''),b=el('button','外す');b.onclick=()=>{files.delete(n);list()};const s=el('span',n);s.append(el('span',`　${f.size<1024?f.size+' B':(f.size/1024).toFixed(0)+' KB'}${n!==f.name?`　元の名前 ${f.name}`:''}`,{className:'s'}));li.append(s,b);return li}));
+  const w=[];for(const[n,f]of files){if(f.size>25e6)w.push(`${n} は大きすぎます（25MBまで）。`);else if(f.size<5e6&&SECRET.test(await f.text()))w.push(`${n} にパスワードや鍵らしい文字列があります。取り除くか、外してください。`)}
+  $('warn').textContent=w.join(' ');check()}
+$('files').onchange=e=>{for(const f of e.target.files)files.set(f.name.replace(/ ?\(\d+\)(?=\.[^.]+$|$)/,''),f);e.target.value='';list()};
+const b64=f=>new Promise((ok,ng)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]||'');r.onerror=()=>ng(Error(`${f.name} を読めませんでした。もう一度選んでください。`));r.readAsDataURL(f)});
+const ask=t=>new Promise(ok=>{$('dt').textContent=t;const d=$('dlg');d.onclose=()=>ok(d.returnValue==='y');$('dn').onclick=()=>d.close('n');$('dy').onclick=()=>d.close('y');d.returnValue='n';d.showModal()});
+$('go').onclick=async()=>{
+  if(busy)return;busy=true;check();$('done').hidden=true;const n=repo(),R=`/repos/${user}/${encodeURIComponent(n)}`,sel=[...files];
+  try{
+    let info,site=null;
+    if($('wn').checked){say('st','置き場所を作っています…');info=await api('/user/repos','POST',{name:n,private:false,auto_init:true});
+      $('repo').prepend(el('option',n,{value:n}));$('repo').value=n;$('wo').disabled=false;$('wo').checked=true;check()}
+    else{say('st','今の中身を確認しています…');info=await api(R);if(info.private)throw Error('この置き場所は非公開なので、リンクを作れません。');site=info.has_pages?await api(R+'/pages','GET',null,1):null}
+    if(site?.build_type==='workflow')throw Error('この置き場所は特別な公開設定（GitHub Actions）を使っています。別の置き場所を選んでください。');
+    const br=site?.source?.branch||info.default_branch,pre=site?.source?.path==='/docs'?'docs/':'',BR=br.split('/').map(encodeURIComponent).join('/');
+    let ref=null;for(let i=0;i<6&&!ref;i++){try{ref=await api(`${R}/git/ref/heads/${BR}`,'GET',null,1)}catch(e){if(e.status!==409)throw e;
+        await api(`${R}/contents/README.md`,'PUT',{message:'最初のファイル',content:btoa('# '+n)})}if(!ref)await wait(1200)}
+    if(!ref)throw Error('置き場所の準備が終わりません。少し待ってから、もう一度押してください。');
+    const head=ref.object.sha,base=(await api(`${R}/git/commits/${head}`)).tree.sha,tree=await api(`${R}/git/trees/${base}?recursive=1`),have=new Set(tree.tree.map(t=>t.path));
+    const same=sel.filter(([p])=>have.has(pre+p)).map(([p])=>p);
+    if(same.length&&!await ask(`「${n}」にある ${same.join('、')} を、選んだファイルで置き換えます。`)){say('st','やめました。何も変えていません。');return}
+    const items=[];for(const[p,f]of sel){say('st',`アップロードしています…（${items.length+1} / ${sel.length}）`);const b=await api(`${R}/git/blobs`,'POST',{content:await b64(f),encoding:'base64'});items.push({path:pre+p,mode:'100644',type:'blob',sha:b.sha})}
+    if(!have.has(pre+'.nojekyll'))items.push({path:pre+'.nojekyll',mode:'100644',type:'blob',content:'\n'});
+    const nt=await api(`${R}/git/trees`,'POST',{base_tree:base,tree:items}),cm=await api(`${R}/git/commits`,'POST',{message:'かんたん公開: '+sel.map(x=>x[0]).join(', ').slice(0,150),tree:nt.sha,parents:[head]});
+    await api(`${R}/git/refs/heads/${BR}`,'PATCH',{sha:cm.sha});
+    if(!site){say('st','公開の設定をしています…');try{site=await api(R+'/pages','POST',{source:{branch:br,path:'/'}})}catch(e){if(e.status!==409)throw e;site=await api(R+'/pages')}}
+    let ready=false;for(let i=0;i<36&&!ready;i++){say('st',`GitHubの準備を待っています…（${i*5}秒。ふつう1〜2分です）`);await wait(5000);
+      const b=await api(R+'/pages/builds/latest','GET',null,1).catch(()=>null);if(b?.commit===cm.sha){if(b.status==='built')ready=true;else if(b.status==='errored')throw Error('GitHubでの公開に失敗しました。'+(b.error?.message||''))}}
+    const u=(site.html_url||`https://${user.toLowerCase()}.github.io/${n}/`).replace(/\/?$/,'/'),h=sel.map(x=>x[0]).filter(p=>/\.html?$/i.test(p)).sort((a,b)=>(b==='index.html')-(a==='index.html'));
+    const L=h.length?h.map(p=>u+(p==='index.html'?'':encodeURIComponent(p))):sel.map(([p])=>u+encodeURIComponent(p));
+    $('links').replaceChildren(...L.map(x=>{const li=el('li',''),b=el('button','コピー');b.onclick=async()=>{try{await navigator.clipboard.writeText(x);b.textContent='コピー済み'}catch(e){b.textContent='長押しでコピー'}};li.append(el('a',decodeURIComponent(x),{href:x,target:'_blank',rel:'noopener'}),b);return li}));
+    $('note').textContent=ready?'前の内容が見えるときは、ページを再読み込みしてください。':'まだ準備中かもしれません。開けないときは、数分待ってから再読み込みしてください。';
+    say('st','');$('done').hidden=false;$('done').scrollIntoView({block:'nearest'})}
+  catch(x){say('st',x.message,1)}finally{busy=false;check()}};
+}
+</script></body></html>
